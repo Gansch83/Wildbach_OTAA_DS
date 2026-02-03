@@ -36,8 +36,13 @@
 #define BATTERY_VOLTAGE_DIVIDER 2.0 
 
 // --- Settings ---
-const bool TEST_MODE = true;    // Enable test mode with hardcoded values
-const int DEEP_SLEEP_SECONDS = TEST_MODE ? 30 : 900;  // 30s for testing, 900s (15 min) for production
+// Test modes:
+// 0 = Production mode: Real sensor data, 15 min interval
+// 1 = Test mode 1: LoRa with test data, 30 sec interval
+// 2 = Test mode 2: LoRa with real sensor data, 30 sec interval
+// 3 = Test mode 3: No LoRa, real sensor data, serial/OLED only, 30 sec interval
+const int TEST_MODE = 3;
+const int DEEP_SLEEP_SECONDS = (TEST_MODE > 0) ? 30 : 900;  // 30s for testing, 900s (15 min) for production
 #define SENSOR_ID 1
 
 // --- LoRaWAN OTAA Credentials ---
@@ -312,18 +317,46 @@ void setup() {
   Serial.printf("[BOOT] Number: %d\n", bootCount);
 
   // 1. Measure Sensors
-  if (TEST_MODE) {
+  if (TEST_MODE == 1) {
+    // Test mode 1: Use hardcoded test data
     voltage = 9.87;
     waterLevel = 123.4;
-    Serial.println(F("[TEST MODE] Using test data"));
-  } else {
+    Serial.println(F("[TEST MODE 1] Using test data (LoRa + test values)"));
+  } else if (TEST_MODE == 2) {
+    // Test mode 2: Use real sensor data with short interval
     voltage = getBatteryVoltage();
     waterLevel = getWaterLevel();
+    Serial.println(F("[TEST MODE 2] Using real sensor data (LoRa + real values)"));
+  } else if (TEST_MODE == 3) {
+    // Test mode 3: Use real sensor data, no LoRa transmission
+    voltage = getBatteryVoltage();
+    waterLevel = getWaterLevel();
+    Serial.println(F("[TEST MODE 3] Using real sensor data (No LoRa, Serial/OLED only)"));
+  } else {
+    // Production mode: Real sensor data with normal interval
+    voltage = getBatteryVoltage();
+    waterLevel = getWaterLevel();
+    Serial.println(F("[PRODUCTION MODE] Using real sensor data"));
   }
   
   displayUpdate("Lvl: " + String(waterLevel) + " cm", "Bat: " + String(voltage) + " V");
 
-  // 2. Setup LoRaWAN
+  // 2. Test Mode 3: Skip LoRa, just display and sleep
+  if (TEST_MODE == 3) {
+    Serial.println(F("\n=== DATA OUTPUT (NO LORA) ==="));
+    Serial.printf("Water Level: %.2f cm\n", waterLevel);
+    Serial.printf("Battery Voltage: %.2f V\n", voltage);
+    Serial.printf("Boot Count: %d\n", bootCount);
+    
+    displayUpdate("Lvl: " + String(waterLevel) + " cm", "Bat: " + String(voltage) + " V");
+    delay(3000); // Show display for 3 seconds
+    
+    Serial.println(F("[NO LORA MODE] Going to sleep..."));
+    goToDeepSleep();
+    return; // Exit setup, will never reach loop
+  }
+
+  // 2. Setup LoRaWAN (Modes 0, 1, 2)
   Serial.println(F("\n=== LoRaWAN SETUP ==="));
   os_init();
   LMIC_reset();

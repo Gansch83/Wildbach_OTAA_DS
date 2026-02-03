@@ -100,10 +100,22 @@ Or use VS Code PlatformIO tasks:
 Edit `src/main.cpp` to customize settings:
 
 ```cpp
-const bool TEST_MODE = true;  // true = 30s sleep, false = 15min sleep
-const int DEEP_SLEEP_SECONDS = TEST_MODE ? 30 : 900;
+// Test modes:
+// 0 = Production mode: Real sensor data, 15 min interval
+// 1 = Test mode 1: LoRa with test data, 30 sec interval
+// 2 = Test mode 2: LoRa with real sensor data, 30 sec interval
+// 3 = Test mode 3: No LoRa, real sensor data, serial/OLED only, 30 sec interval
+const int TEST_MODE = 1;
+const int DEEP_SLEEP_SECONDS = (TEST_MODE > 0) ? 30 : 900;
 #define SENSOR_ID 1  // Unique ID for this sensor
 ```
+
+### Test Modes Explained
+
+- **Mode 0 (Production)**: Uses real sensor measurements with 15-minute deep sleep intervals for battery-efficient deployment
+- **Mode 1 (Test - Fake Data)**: Sends hardcoded test values (9.87V, 123.4cm) via LoRa every 30 seconds - ideal for testing LoRaWAN connectivity without sensor
+- **Mode 2 (Test - Real Data with LoRa)**: Uses actual sensor readings and transmits via LoRa every 30 seconds - useful for validating sensor functionality and data transmission together
+- **Mode 3 (Sensor Test Only)**: Uses real sensor data but **skips LoRa** entirely - displays values on serial monitor and OLED only, 30 second interval - perfect for testing sensors without network dependency
 
 ## Data Payload
 
